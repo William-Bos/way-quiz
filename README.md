@@ -26,7 +26,7 @@ Um jogo de perguntas para feiras, escolas, lojas e eventos. O organizador escrev
 
 Mais telas em [docs/prints](docs/prints).
 
-**Tecnologias:** aplicativo web instalável (PWA), React, TypeScript, Node.js e SQLite.
+**Tecnologias:** aplicativo web instalável (PWA), React, TypeScript, Node.js e PostgreSQL.
 
 > Demonstração: os quizzes, a padaria, a feira e os jogadores são fictícios.
 

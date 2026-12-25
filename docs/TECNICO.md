@@ -1,7 +1,7 @@
 # Way Quiz: parte técnica
 
 ## Rodar
-Precisa do Node 22.18 ou mais novo (o servidor é TypeScript executado direto e usa o SQLite embutido).
+Precisa do Node 22.18 ou mais novo (o servidor é TypeScript executado direto). O banco é um Postgres embutido (PGlite), não precisa instalar nada.
 
 ```
 npm install
@@ -15,25 +15,32 @@ npm start
 
 Na primeira vez o celular avisa que o certificado não é conhecido: toque em avançado e continue. O aviso existe porque o navegador só libera a câmera em HTTPS, e na rede local o certificado é gerado pelo próprio servidor. Se o celular não abrir, libere o Node no firewall do Windows. Com esse certificado o jogo e a câmera funcionam, mas instalar na tela inicial como app exige HTTPS de verdade (hospedado) ou `localhost`.
 
-Desenvolvimento: `npm run servidor` e `npm run dev` em dois terminais. Testes: `npm test`.
+Desenvolvimento: `npm run servidor` e `npm run dev` em dois terminais. Testes: `npm test` (com `TESTE_DATABASE_URL`, roda num Postgres de verdade).
 
 ## Variáveis de ambiente (todas opcionais no uso local)
 | Nome | Padrão | Para que serve |
 |---|---|---|
-| `SENHA_ADMIN` | `way123` | senha do organizador; obrigatória quando há `ENDERECO_PUBLICO` |
-| `ENDERECO_PUBLICO` | IP da rede local | endereço que vai nos QR codes; definido, desliga o HTTPS próprio |
+| `DATABASE_URL` | banco embutido | conexão do Postgres (Supabase); obrigatória na Vercel |
+| `SENHA_ADMIN` | `way123` | senha do organizador; obrigatória na Vercel ou quando há `ENDERECO_PUBLICO` |
+| `ENDERECO_PUBLICO` | IP da rede local; na Vercel, o domínio do projeto | endereço que vai nos QR codes; definido no uso local, desliga o HTTPS próprio |
 | `PORT` / `PORTA_HTTPS` | `3000` / `3443` | portas |
 | `PASTA_DADOS` | `dados` | onde ficam o banco e o certificado |
 | `SEM_EXEMPLOS` | | `1` começa sem os quizzes de exemplo |
 
 Para recomeçar do zero, pare o servidor e apague a pasta `dados`.
 
-## Hospedar
-É um processo Node só, que serve a API e o site. Precisa de disco permanente para `PASTA_DADOS`; em plano grátis sem disco, os quizzes somem a cada reinício.
+## Vercel + Supabase
+1. No Supabase, abra o projeto, clique em **Connect** e copie a conexão **Transaction pooler** (porta 6543), trocando `[YOUR-PASSWORD]` pela senha do banco. A conexão direta não serve: ela usa IPv6 e a Vercel não alcança. Senha com símbolos (`@`, `#`, `/`) precisa ir codificada na URL.
+2. Na Vercel, em **Settings > Environment Variables**, crie `DATABASE_URL` (a conexão) e `SENHA_ADMIN` (a senha do organizador).
+3. Publique de novo (**Deployments > Redeploy**): variável nova só vale para publicação nova.
+
+Na primeira visita o app cria o schema `way_quiz` com as tabelas e os exemplos. Ele não mexe em outros schemas do mesmo projeto, e o `way_quiz` fica fora da API pública do Supabase. A conexão é criptografada, mas não confere o emissor do certificado do Supabase.
+
+`vercel.json` manda rodar `scripts/vercel.ts`, que monta `.vercel/output` com o site e uma função só com a API (`server/vercel.ts`). O Supabase grátis pausa depois de uma semana sem uso; é só reativar no painel.
 
 ## Organização
 - `comum/tipos.ts`: formatos trocados entre servidor e telas
-- `server/app.ts`: rotas; `banco.ts`: tabelas; `validacao.ts`: entrada; `exemplos.ts`: dados fictícios
+- `server/app.ts`: rotas; `banco.ts`: conexão e tabelas; `index.ts`: entrada local; `vercel.ts`: entrada da Vercel; `validacao.ts`: entrada; `exemplos.ts`: dados fictícios
 - `src/telas/jogador` e `src/telas/admin`; leitor de QR em `src/componentes/Leitor.tsx`
 
 ## Regras
