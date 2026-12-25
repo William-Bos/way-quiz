@@ -13,6 +13,7 @@ PWA de quiz interativo em que a pessoa escaneia QR codes criados pelo admin. Ver
 ## Mudanças
 - 24/12/2026: primeira versão completa.
 - 24/12/2026: banco trocado de SQLite para Postgres (Supabase no ar, PGlite no computador) e API adaptada para a Vercel.
+- 24/12/2026: no ar, a senha do organizador é criada no primeiro acesso. Sem banco ligado, o site sobe em modo de teste.
 
 ## Ideias para depois
 - Imagem na pergunta.

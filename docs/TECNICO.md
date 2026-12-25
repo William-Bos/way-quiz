@@ -20,8 +20,8 @@ Desenvolvimento: `npm run servidor` e `npm run dev` em dois terminais. Testes: `
 ## Variáveis de ambiente (todas opcionais no uso local)
 | Nome | Padrão | Para que serve |
 |---|---|---|
-| `DATABASE_URL` | banco embutido | conexão do Postgres (Supabase); obrigatória na Vercel |
-| `SENHA_ADMIN` | `way123` | senha do organizador; obrigatória na Vercel ou quando há `ENDERECO_PUBLICO` |
+| `DATABASE_URL` | banco embutido | conexão do Postgres; na Vercel, `POSTGRES_URL` também serve |
+| `SENHA_ADMIN` | `way123` | senha do organizador; na Vercel é opcional; no uso local, obrigatória quando há `ENDERECO_PUBLICO` |
 | `ENDERECO_PUBLICO` | IP da rede local; na Vercel, o domínio do projeto | endereço que vai nos QR codes; definido no uso local, desliga o HTTPS próprio |
 | `PORT` / `PORTA_HTTPS` | `3000` / `3443` | portas |
 | `PASTA_DADOS` | `dados` | onde ficam o banco e o certificado |
@@ -30,9 +30,13 @@ Desenvolvimento: `npm run servidor` e `npm run dev` em dois terminais. Testes: `
 Para recomeçar do zero, pare o servidor e apague a pasta `dados`.
 
 ## Vercel + Supabase
-1. No Supabase, abra o projeto, clique em **Connect** e copie a conexão **Transaction pooler** (porta 6543), trocando `[YOUR-PASSWORD]` pela senha do banco. A conexão direta não serve: ela usa IPv6 e a Vercel não alcança. Senha com símbolos (`@`, `#`, `/`) precisa ir codificada na URL.
-2. Na Vercel, em **Settings > Environment Variables**, crie `DATABASE_URL` (a conexão) e `SENHA_ADMIN` (a senha do organizador).
-3. Publique de novo (**Deployments > Redeploy**): variável nova só vale para publicação nova.
+Sem banco ligado, o site sobe em **modo de teste**: banco na memória, senha `way123` mostrada na tela, e tudo que for criado some quando a função dorme ou é publicada de novo. Ligar o banco desliga esse modo.
+
+O jeito mais simples de ligar: na Vercel, em **Storage > Create Database > Supabase**. Ela cria o banco e preenche `POSTGRES_URL` sozinha. Depois, **Deployments > Redeploy**.
+
+Para usar um projeto do Supabase que já existe: em **Connect**, copie a conexão **Transaction pooler** (porta 6543) com a senha do banco e crie a variável `DATABASE_URL` na Vercel, que vale mais que `POSTGRES_URL`. A conexão direta não serve, porque usa IPv6. Senha com símbolos (`@`, `#`, `/`) precisa ir codificada na URL.
+
+**Senha do organizador:** quem abrir `/#/admin` primeiro cria a senha, então faça isso logo depois de publicar. Se preferir, defina `SENHA_ADMIN` na Vercel: ela desliga o primeiro acesso e também serve para recuperar quem esqueceu a senha.
 
 Na primeira visita o app cria o schema `way_quiz` com as tabelas e os exemplos. Ele não mexe em outros schemas do mesmo projeto, e o `way_quiz` fica fora da API pública do Supabase. A conexão é criptografada, mas não confere o emissor do certificado do Supabase.
 

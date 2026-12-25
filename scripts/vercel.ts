@@ -17,9 +17,13 @@ await build({
   platform: 'node',
   target: 'node22',
   format: 'esm',
-  // Só roda no computador (banco embutido) ou é opcional do pg.
+  // O banco embutido vai copiado abaixo, porque carrega arquivos próprios; o outro é opcional do pg.
   external: ['@electric-sql/pglite', 'pg-native'],
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+})
+cpSync('node_modules/@electric-sql/pglite', `${funcao}/node_modules/@electric-sql/pglite`, {
+  recursive: true,
+  filter: (arquivo) => !/\.(map|cjs|d\.ts|d\.cts)$/.test(arquivo),
 })
 json(`${funcao}/.vc-config.json`, { runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false })
 json(`${saida}/config.json`, {

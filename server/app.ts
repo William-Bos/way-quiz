@@ -1,5 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type {
@@ -11,7 +11,10 @@ import { Falha, lerJogador, lerPergunta, lerQuiz } from './validacao.ts'
 
 export interface Opcoes {
   banco: Banco
-  senhaAdmin: string
+  /** Sem ela, quem abre a área do organizador pela primeira vez cria a senha. */
+  senhaAdmin?: string
+  /** Sem banco ligado: a tela de entrada mostra a senha e avisa que os dados somem. */
+  modoTeste?: boolean
   /** Endereço que os celulares alcançam; vai dentro dos QR codes. */
   enderecoPublico: string
   agora?: () => number
@@ -36,7 +39,7 @@ const FOLGA_REDE = 1500
 const hash = (texto: string) => createHash('sha256').update(texto).digest('hex')
 const chaveDe = (req: Request) => /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? ''
 
-export function criarApp({ banco, senhaAdmin, enderecoPublico, agora = Date.now, pastaSite }: Opcoes) {
+export function criarApp({ banco, senhaAdmin, modoTeste = false, enderecoPublico, agora = Date.now, pastaSite }: Opcoes) {
   const app = express()
   app.disable('x-powered-by')
   app.use(express.json({ limit: '50kb' }))
@@ -93,22 +96,45 @@ export function criarApp({ banco, senhaAdmin, enderecoPublico, agora = Date.now,
 
   // ---------- admin ----------
 
+  const senhaGuardada = () => um<{ sal: string; hash: string }>('SELECT sal, hash FROM way_quiz.senha_admin')
+  const embaralhar = (senha: string, sal: string) => scryptSync(senha, sal, 32).toString('hex')
+
+  async function abrirSessao(res: Response) {
+    const chave = randomBytes(32).toString('base64url')
+    await rodar('DELETE FROM way_quiz.sessao_admin WHERE expira_em < ?', agora())
+    await rodar('INSERT INTO way_quiz.sessao_admin VALUES (?, ?)', hash(chave), agora() + DOZE_HORAS)
+    res.json({ chave })
+  }
+
+  app.get('/api/admin/primeiro-acesso', async (_req, res) => {
+    res.json({ precisaCriar: !senhaAdmin && !(await senhaGuardada()), senhaTeste: modoTeste ? senhaAdmin : undefined })
+  })
+  app.post('/api/admin/primeiro-acesso', async (req, res) => {
+    const senha = String(req.body?.senha ?? '')
+    if (senha.length < 8 || senha.length > 200) throw new Falha(400, 'Use uma senha com pelo menos 8 caracteres.')
+    const sal = randomBytes(16).toString('hex')
+    const criou = !senhaAdmin && await um(
+      'INSERT INTO way_quiz.senha_admin (sal, hash) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING unica', sal, embaralhar(senha, sal))
+    if (!criou) throw new Falha(409, 'A senha do organizador já foi criada. Entre com ela.')
+    await abrirSessao(res)
+  })
+
   app.post('/api/admin/entrar', async (req, res) => {
     const origem = hash(req.ip ?? '')
     await rodar('DELETE FROM way_quiz.tentativa_login WHERE ate < ?', agora())
     const anterior = await um<{ erros: number }>('SELECT erros FROM way_quiz.tentativa_login WHERE origem = ?', origem)
     if (anterior && anterior.erros >= 8) throw new Falha(429, 'Muitas tentativas. Espere 10 minutos e tente de novo.')
     const senha = String(req.body?.senha ?? '')
-    if (!timingSafeEqual(Buffer.from(hash(senha)), Buffer.from(hash(senhaAdmin)))) {
+    const guardada = senhaAdmin ? undefined : await senhaGuardada()
+    if (!senhaAdmin && !guardada) throw new Falha(409, 'Crie a senha do organizador primeiro.')
+    const [dada, certa] = guardada ? [embaralhar(senha, guardada.sal), guardada.hash] : [hash(senha), hash(senhaAdmin!)]
+    if (!timingSafeEqual(Buffer.from(dada), Buffer.from(certa))) {
       await rodar(`INSERT INTO way_quiz.tentativa_login AS t VALUES (?, 1, ?) ON CONFLICT (origem) DO UPDATE SET erros = t.erros + 1`,
         origem, agora() + 10 * 60 * 1000)
       throw new Falha(401, 'Senha incorreta.')
     }
     await rodar('DELETE FROM way_quiz.tentativa_login WHERE origem = ?', origem)
-    const chave = randomBytes(32).toString('base64url')
-    await rodar('DELETE FROM way_quiz.sessao_admin WHERE expira_em < ?', agora())
-    await rodar('INSERT INTO way_quiz.sessao_admin VALUES (?, ?)', hash(chave), agora() + DOZE_HORAS)
-    res.json({ chave })
+    await abrirSessao(res)
   })
 
   const admin = express.Router()

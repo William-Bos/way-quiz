@@ -164,3 +164,26 @@ test('senha errada muitas vezes bloqueia por um tempo', async () => {
   relogio += 11 * 60 * 1000
   assert.equal((await api('POST', '/api/admin/entrar', '', { senha: 'segredo' })).status, 200)
 })
+
+test('sem senha configurada, o primeiro acesso cria a senha uma vez só', async () => {
+  const outro = criarApp({ banco, enderecoPublico: 'https://x', agora: () => relogio }).listen(0)
+  const url = `http://localhost:${(outro.address() as AddressInfo).port}/api/admin`
+  const enviar = (caminho: string, senha: string) => fetch(url + caminho, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ senha }),
+  })
+  const precisa = async () => ((await (await fetch(`${url}/primeiro-acesso`)).json()) as { precisaCriar: boolean }).precisaCriar
+  try {
+    assert.equal(await precisa(), true)
+    assert.equal((await enviar('/entrar', 'qualquer')).status, 409)
+    assert.equal((await enviar('/primeiro-acesso', 'curta')).status, 400)
+    assert.equal((await enviar('/primeiro-acesso', 'minha senha')).status, 200)
+    assert.equal(await precisa(), false)
+    assert.equal((await enviar('/primeiro-acesso', 'de outra pessoa')).status, 409)
+    assert.equal((await enviar('/entrar', 'de outra pessoa')).status, 401)
+    assert.equal((await enviar('/entrar', 'minha senha')).status, 200)
+  } finally {
+    outro.close()
+  }
+  // Com SENHA_ADMIN definida, ninguém cria senha pela tela.
+  assert.equal((await api('POST', '/api/admin/primeiro-acesso', '', { senha: 'invasor123' })).status, 409)
+})
