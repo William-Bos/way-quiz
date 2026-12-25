@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Cor, DadosPergunta, DadosQuiz } from '../comum/tipos.ts'
-import { emTransacao, novoCodigo, type Banco } from './banco.ts'
+import { novoCodigo, type Consultas } from './banco.ts'
 
 const p = (enunciado: string, opcoes: string[], correta: number, pontos: number, tempo: number, dica: string,
   explicacao: string): DadosPergunta => ({ enunciado, opcoes, correta, pontos, tempo, dica, explicacao })
@@ -46,41 +46,46 @@ const JOGADORES: [string, Cor, number][] = [
 ]
 
 /** Quizzes fictícios com alguns jogadores, para o painel não abrir vazio. */
-export function criarExemplos(banco: Banco, agora = Date.now()) {
+export async function criarExemplos(banco: Consultas, agora = Date.now()) {
   // Sorteio com semente fixa: os exemplos saem iguais em toda instalação.
   let semente = 7
   const sorteio = () => (semente = (semente * 16807) % 2147483647) / 2147483647
+  const criar = async (sql: string, ...valores: (string | number)[]) =>
+    (await banco.um<{ id: number }>(`${sql} RETURNING id`, ...valores))!.id
 
-  emTransacao(banco, () => {
-    const jogadores = JOGADORES.map(([apelido, cor, chance]) => ({
+  const jogadores: { id: number; chance: number }[] = []
+  for (const [apelido, cor, chance] of JOGADORES)
+    jogadores.push({
       chance,
-      id: Number(banco.prepare('INSERT INTO jogador (chave_hash, apelido, cor) VALUES (?, ?, ?)')
-        .run(randomBytes(16).toString('hex'), apelido, cor).lastInsertRowid),
-    }))
-    for (const q of QUIZZES) {
-      const quizId = Number(banco.prepare(
-        'INSERT INTO quiz (codigo, titulo, descricao, cor, modo, situacao) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(novoCodigo(banco), q.titulo, q.descricao, q.cor, q.modo, q.situacao).lastInsertRowid)
-      const perguntas = q.perguntas.map((d, i) => ({
+      id: await criar('INSERT INTO way_quiz.jogador (chave_hash, apelido, cor) VALUES (?, ?, ?)',
+        randomBytes(16).toString('hex'), apelido, cor),
+    })
+
+  for (const q of QUIZZES) {
+    const quizId = await criar(
+      'INSERT INTO way_quiz.quiz (codigo, titulo, descricao, cor, modo, situacao) VALUES (?, ?, ?, ?, ?, ?)',
+      await novoCodigo(banco), q.titulo, q.descricao, q.cor, q.modo, q.situacao)
+    const perguntas: (DadosPergunta & { id: number })[] = []
+    for (const [i, d] of q.perguntas.entries())
+      perguntas.push({
         ...d,
-        id: Number(banco.prepare(
-          `INSERT INTO pergunta (quiz_id, codigo, ordem, enunciado, opcoes, correta, pontos, tempo, explicacao, dica)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(quizId, novoCodigo(banco), i + 1, d.enunciado, JSON.stringify(d.opcoes), d.correta, d.pontos, d.tempo,
-            d.explicacao, d.dica).lastInsertRowid),
-      }))
-      for (const jogador of q.modo === 'caca' ? jogadores : jogadores.slice(0, 4)) {
-        banco.prepare('INSERT INTO participacao VALUES (?, ?, ?)').run(quizId, jogador.id, agora - 3600_000)
-        for (const pergunta of perguntas) {
-          if (sorteio() > jogador.chance + 0.25) continue
-          const acertou = sorteio() < jogador.chance
-          const escolha = acertou ? pergunta.correta
-            : (pergunta.correta + 1 + Math.floor(sorteio() * (pergunta.opcoes.length - 1))) % pergunta.opcoes.length
-          const abriu = agora - 3000_000 + Math.floor(sorteio() * 2000_000)
-          banco.prepare('INSERT INTO resposta VALUES (?, ?, ?, ?, ?, ?, ?)').run(pergunta.id, jogador.id, abriu,
-            abriu + 3000 + Math.floor(sorteio() * 9000), escolha, acertou ? 1 : 0, acertou ? pergunta.pontos : 0)
-        }
+        id: await criar(
+          `INSERT INTO way_quiz.pergunta (quiz_id, codigo, ordem, enunciado, opcoes, correta, pontos, tempo, explicacao, dica)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          quizId, await novoCodigo(banco), i + 1, d.enunciado, JSON.stringify(d.opcoes), d.correta, d.pontos, d.tempo,
+          d.explicacao, d.dica),
+      })
+    for (const jogador of q.modo === 'caca' ? jogadores : jogadores.slice(0, 4)) {
+      await banco.rodar('INSERT INTO way_quiz.participacao VALUES (?, ?, ?)', quizId, jogador.id, agora - 3600_000)
+      for (const pergunta of perguntas) {
+        if (sorteio() > jogador.chance + 0.25) continue
+        const acertou = sorteio() < jogador.chance
+        const escolha = acertou ? pergunta.correta
+          : (pergunta.correta + 1 + Math.floor(sorteio() * (pergunta.opcoes.length - 1))) % pergunta.opcoes.length
+        const abriu = agora - 3000_000 + Math.floor(sorteio() * 2000_000)
+        await banco.rodar('INSERT INTO way_quiz.resposta VALUES (?, ?, ?, ?, ?, ?, ?)', pergunta.id, jogador.id, abriu,
+          abriu + 3000 + Math.floor(sorteio() * 9000), escolha, acertou ? 1 : 0, acertou ? pergunta.pontos : 0)
       }
     }
-  })
+  }
 }

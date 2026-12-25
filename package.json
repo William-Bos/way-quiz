@@ -14,10 +14,12 @@
     "test": "node --test server/app.test.ts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource/dela-gothic-one": "^5.3.1",
     "express": "^5.3.0",
     "jsqr": "^1.4.0",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -27,10 +29,12 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

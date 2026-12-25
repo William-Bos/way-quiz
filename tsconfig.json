@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src", "server", "comum", "vite.config.ts"]
+  "include": ["src", "server", "scripts", "comum", "vite.config.ts"]
 }

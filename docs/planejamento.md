@@ -5,13 +5,14 @@ PWA de quiz interativo em que a pessoa escaneia QR codes criados pelo admin. Ver
 
 ## Decisões
 - **Dois modos**: um QR por pergunta (caça) ou um QR para o quiz inteiro.
-- **Servidor pequeno com SQLite**, e não só localStorage: o quiz criado no computador precisa abrir no celular dos outros, e o ranking é compartilhado.
+- **Servidor com banco**, e não só localStorage: o quiz criado no computador precisa abrir no celular dos outros, e o ranking é compartilhado.
 - **HTTPS próprio na rede local**, porque a câmera do navegador exige. Reservas: foto do QR e código digitado.
 - **Jogador sem cadastro**: apelido e cor, com chave guardada no aparelho.
 - **Visual**: os cantos do QR code viram os olhos do mascote; cada tela tem uma cor cheia; verde só quando acerta.
 
 ## Mudanças
 - 24/12/2026: primeira versão completa.
+- 24/12/2026: banco trocado de SQLite para Postgres (Supabase no ar, PGlite no computador) e API adaptada para a Vercel.
 
 ## Ideias para depois
 - Imagem na pergunta.

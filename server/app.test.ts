@@ -3,13 +3,15 @@ import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import type { PerguntaJogador, QuizAdminCompleto, QuizJogador, Resultados } from '../comum/tipos.ts'
 import { criarApp } from './app.ts'
-import { abrirBanco } from './banco.ts'
+import { abrirEmbutido, abrirPostgres, preparar } from './banco.ts'
 import { criarExemplos } from './exemplos.ts'
 
 let relogio = 1_000_000
 let base = ''
 let admin = ''
-const banco = abrirBanco(':memory:')
+// Com TESTE_DATABASE_URL roda contra um Postgres de verdade; sem ela, no embutido.
+const banco = process.env.TESTE_DATABASE_URL ? await abrirPostgres(process.env.TESTE_DATABASE_URL) : await abrirEmbutido()
+await preparar(banco)
 const servidor = criarApp({ banco, senhaAdmin: 'segredo', enderecoPublico: 'https://x', agora: () => relogio }).listen(0)
 
 async function api<T = any>(metodo: string, caminho: string, chave = '', corpo?: unknown) {
@@ -38,7 +40,7 @@ before(async () => {
   base = `http://localhost:${(servidor.address() as AddressInfo).port}`
   admin = (await api('POST', '/api/admin/entrar', '', { senha: 'segredo' })).corpo.chave
 })
-after(() => servidor.close())
+after(async () => { servidor.close(); await banco.fechar() })
 
 test('área do admin exige senha', async () => {
   assert.equal((await api('GET', '/api/admin/quizzes')).status, 401)
@@ -144,7 +146,21 @@ test('mover e apagar perguntas; apagar a última volta o quiz para rascunho', as
 })
 
 test('os exemplos são criados', async () => {
-  criarExemplos(banco)
+  await criarExemplos(banco)
   const lista = (await api('GET', '/api/admin/quizzes', admin)).corpo as { titulo: string }[]
   assert.ok(lista.some((q) => q.titulo.includes('Feira de Ciências')))
+})
+
+test('preparar de novo não repete a primeira vez nem apaga dados', async () => {
+  let vezes = 0
+  await preparar(banco, async () => { vezes++ })
+  assert.equal(vezes, 0)
+  assert.ok((await api('GET', '/api/admin/quizzes', admin)).corpo.length)
+})
+
+test('senha errada muitas vezes bloqueia por um tempo', async () => {
+  for (let i = 0; i < 8; i++) await api('POST', '/api/admin/entrar', '', { senha: 'errada' })
+  assert.equal((await api('POST', '/api/admin/entrar', '', { senha: 'segredo' })).status, 429)
+  relogio += 11 * 60 * 1000
+  assert.equal((await api('POST', '/api/admin/entrar', '', { senha: 'segredo' })).status, 200)
 })

@@ -4,7 +4,7 @@ import { networkInterfaces } from 'node:os'
 import { join, resolve } from 'node:path'
 import { generate } from 'selfsigned'
 import { criarApp } from './app.ts'
-import { abrirBanco } from './banco.ts'
+import { abrirEmbutido, abrirPostgres, preparar } from './banco.ts'
 import { criarExemplos } from './exemplos.ts'
 
 const raiz = resolve(import.meta.dirname, '..')
@@ -40,8 +40,10 @@ async function certificado() {
 }
 
 mkdirSync(pasta, { recursive: true })
-const banco = abrirBanco(join(pasta, 'way-quiz.db'))
-if (process.env.SEM_EXEMPLOS !== '1' && !banco.prepare('SELECT 1 FROM quiz').get()) criarExemplos(banco)
+const banco = process.env.DATABASE_URL
+  ? await abrirPostgres(process.env.DATABASE_URL)
+  : await abrirEmbutido(join(pasta, 'banco'))
+await preparar(banco, process.env.SEM_EXEMPLOS === '1' ? undefined : criarExemplos)
 
 const senhaAdmin = process.env.SENHA_ADMIN ?? 'way123'
 if (enderecoFixo && !process.env.SENHA_ADMIN) throw new Error('Defina SENHA_ADMIN antes de publicar o Way Quiz.')
