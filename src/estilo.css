@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-titulo: 'Dela Gothic One', 'Arial Black', sans-serif;
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --color-tinta: #1c1147;
+  --color-tinta-suave: #5b5280;
+  --color-papel: #fff8e6;
+  --color-linha: #e8dfc8;
+  --color-amarelo: #ffc91f;
+  --color-rosa: #e8216f;
+  --color-azul: #2f5bff;
+  --color-verde: #00874f;
+  --color-laranja: #ff7a1f;
+  --color-roxo: #7a35f0;
+  --color-erro: #c8102e;
+  --animate-entrar: entrar 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  --animate-pular: pular 0.55s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  --animate-tremer: tremer 0.4s ease-in-out both;
+  --animate-piscar: piscar 4.5s infinite;
+  --animate-varrer: varrer 2.2s ease-in-out infinite alternate;
+
+  @keyframes entrar { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes pular { from { transform: scale(0.6) rotate(-8deg); } 60% { transform: scale(1.08) rotate(3deg); } }
+  @keyframes tremer { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  @keyframes piscar { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+  @keyframes varrer { from { top: 8%; } to { top: 90%; } }
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-papel font-sans text-tinta antialiased; }
+  h1, h2, h3 { @apply text-balance; }
+  button, [role='button'], summary, label:has(input[type='radio']) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-azul); outline-offset: 3px; }
+}
+
+/* Cada cor do jogo já traz o texto que contrasta com ela e a borda de baixo dos botões. */
+.pinta { background-color: var(--cor); color: var(--sobre); }
+.cor-amarelo { --cor: var(--color-amarelo); --sobre: var(--color-tinta); --fundo: #d99e00; }
+.cor-rosa { --cor: var(--color-rosa); --sobre: #fff; --fundo: #a80f4b; }
+.cor-azul { --cor: var(--color-azul); --sobre: #fff; --fundo: #1638b8; }
+.cor-verde { --cor: var(--color-verde); --sobre: #fff; --fundo: #005c36; }
+.cor-laranja { --cor: var(--color-laranja); --sobre: var(--color-tinta); --fundo: #c65200; }
+.cor-roxo { --cor: var(--color-roxo); --sobre: #fff; --fundo: #5015b3; }
+.cor-tinta { --cor: var(--color-tinta); --sobre: #fff; --fundo: #000; }
+.cor-branco { --cor: #fff; --sobre: var(--color-tinta); --fundo: rgb(28 17 71 / 0.22); }
+
+.tecla {
+  background-color: var(--cor);
+  color: var(--sobre);
+  box-shadow: 0 5px 0 var(--fundo);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.tecla:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--fundo); }
+
+.campo { @apply w-full rounded-xl border-2 border-linha bg-white px-3.5 py-2.5 text-base; }
+.campo:focus { outline: none; border-color: var(--color-azul); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff; }
+  .nao-imprime { display: none !important; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
