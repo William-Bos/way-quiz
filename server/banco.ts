@@ -131,6 +131,11 @@ const TABELAS = [
     erros INTEGER NOT NULL,
     ate BIGINT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS way_quiz.senha_admin (
+    unica INTEGER PRIMARY KEY DEFAULT 1 CHECK (unica = 1),
+    sal TEXT NOT NULL,
+    hash TEXT NOT NULL
+  )`,
   'CREATE TABLE IF NOT EXISTS way_quiz.preparo (feito_em BIGINT NOT NULL)',
 ]
 

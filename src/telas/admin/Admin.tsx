@@ -8,12 +8,15 @@ import { Ajustes } from './Ajustes.tsx'
 import { QuizAberto } from './QuizAberto.tsx'
 
 function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
+  const { dados: acesso, erro: semServidor, buscar } = useBusca<{ precisaCriar: boolean; senhaTeste?: string }>('/admin/primeiro-acesso')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
+  if (!acesso) return <Carregando erro={semServidor} aoTentar={() => buscar()} />
+  const criar = acesso.precisaCriar
   const enviar = async (e: FormEvent) => {
     e.preventDefault()
     try {
-      chaves.guardar('admin', (await api<{ chave: string }>('POST', '/admin/entrar', { senha })).chave)
+      chaves.guardar('admin', (await api<{ chave: string }>('POST', criar ? '/admin/primeiro-acesso' : '/admin/entrar', { senha })).chave)
       aoEntrar()
     } catch (e) {
       setErro((e as Error).message)
@@ -26,12 +29,19 @@ function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
         <h1 className="text-center font-titulo text-3xl text-white">Área do organizador</h1>
         <div className="grid gap-4 rounded-[2rem] bg-white p-5">
           <div>
-            <label htmlFor="senha" className="mb-1.5 block font-bold">Senha</label>
+            <label htmlFor="senha" className="mb-1.5 block font-bold">{criar ? 'Crie a senha do organizador' : 'Senha'}</label>
             <input id="senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required autoFocus
-              autoComplete="current-password" className="campo" />
+              autoComplete={criar ? 'new-password' : 'current-password'} minLength={criar ? 8 : undefined}
+              aria-describedby={criar ? 'sobre-senha' : undefined} className="campo" />
+            {criar && <p id="sobre-senha" className="mt-1.5 text-sm text-tinta-suave">Pelo menos 8 caracteres. Guarde bem: é ela que abre esta área daqui para frente.</p>}
           </div>
+          {acesso.senhaTeste && (
+            <p className="rounded-xl bg-amarelo px-4 py-3 font-semibold">
+              Modo de teste: a senha é {acesso.senhaTeste}. O que você criar some depois de um tempo sem uso.
+            </p>
+          )}
           {erro && <Aviso>{erro}</Aviso>}
-          <Botao type="submit" cor="amarelo" tamanho="g">Entrar</Botao>
+          <Botao type="submit" cor="amarelo" tamanho="g">{criar ? 'Criar senha e entrar' : 'Entrar'}</Botao>
         </div>
         <a href="#/" className="text-center font-bold text-white underline underline-offset-4">Quero jogar</a>
       </form>
