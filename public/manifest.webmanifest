@@ -1,0 +1,16 @@
+{
+  "name": "Way Quiz",
+  "short_name": "Way Quiz",
+  "description": "Escaneie os QR codes, responda e suba no ranking.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFC91F",
+  "theme_color": "#FFC91F",
+  "icons": [
+    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Escanear", "url": "/#/escanear" }]
+}
